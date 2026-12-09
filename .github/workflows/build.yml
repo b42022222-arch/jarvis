@@ -1,0 +1,26 @@
+name: build-apk
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q HeyJarvis.zip
+      - run: |
+          sed -i 's/class JarvisDetector(ctx: Context)/class JarvisDetector(private val ctx: Context)/' HeyJarvis/app/src/main/java/com/example/heyjarvis/JarvisDetector.kt
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.7" }
+      - shell: bash
+        working-directory: HeyJarvis
+        run: |
+          gradle assembleDebug --console=plain 2>&1 | tee build.log
+      - if: failure()
+        working-directory: HeyJarvis
+        run: |
+          grep -E "^e: " build.log | head -20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeyJarvis-apk
+          path: HeyJarvis/app/build/outputs/apk/debug/app-debug.apk
